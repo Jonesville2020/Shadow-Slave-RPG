@@ -1,0 +1,21 @@
+# Fortress of Ash
+
+A fan-made, personal-use browser RPG prototype inspired by *Shadow Slave*. It is not affiliated with or endorsed by the author or publisher.
+
+## Play
+
+With Python installed, run this in the project directory:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open http://localhost:8000. No account or network connection is needed once the local server is running. To run the engine tests, install Node.js and run `npm test`.
+
+Nightmare mode saves after each action. Sleeper mode has two separate slots and one manual restore point per slot: use **Save world** before leaving. Saves live in the browser's local storage and can be lost when browser data is cleared. They are not shared across browsers or devices.
+
+## Prototype scope
+
+Generate a character, redistribute up to four points, survive the fortress trial, fight or evade a creature, and receive an Aspect and Flaw if successful. The five scenes, three Aspects, skill rolls, family backgrounds, and rewards are an intentionally small starting set. The First Nightmare's role and Spell Attributes are randomized.
+
+The shared-world roster, assignments, persistent Dream Realm, detailed injury system, evolving techniques, local AI and free-text actions are **not implemented**. Fate is generated and hidden but does not yet influence events. Starting Memories and most Spell Attributes are descriptive for now. Combat uses a provisional `floor(attribute / 2)` modifier to fit the 7–21 total starting stat pool; this replaces the earlier proposed 10-centered scale pending playtesting. Higher trial ranks raise check difficulties, but do not yet change the story or rewards.
