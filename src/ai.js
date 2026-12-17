@@ -9,6 +9,15 @@ export function localEndpoint(address) {
   return `${url.origin}/api/chat`;
 }
 
+export function onlineEndpoint(address) {
+  let url;
+  try { url = new URL(address); } catch { throw new Error('Enter your Cloudflare Worker HTTPS address.'); }
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev') || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) {
+    throw new Error('Enter a Cloudflare workers.dev HTTPS origin, without credentials or a path.');
+  }
+  return `${url.origin}/action`;
+}
+
 export function actionContext(world) {
   if (world.phase !== 'scene' || !scenes[world.scene]) throw new Error('Free actions are only available during story decisions.');
   const c = world.character;
@@ -34,6 +43,20 @@ export function validateProposal(value, world) {
 
 export async function interpretAction(world, text, settings, request = fetch) {
   if (!text.trim() || text.length > 500) throw new Error('Enter an action of up to 500 characters.');
+  if (settings.provider === 'online') {
+    const endpoint = onlineEndpoint(settings.url);
+    let response;
+    try {
+      response = await request(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: text.trim(), context: actionContext(world) })
+      });
+    } catch { throw new Error('Cannot reach the AI service. Check the Worker address and your connection.'); }
+    let result;
+    try { result = await response.json(); } catch { throw new Error('The AI service returned an invalid response.'); }
+    if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : `AI service returned HTTP ${response.status}.`);
+    return validateProposal(result, world);
+  }
   if (!settings.model.trim() || settings.model.length > 100) throw new Error('Enter the name of an installed local model.');
   const endpoint = localEndpoint(settings.url);
   const context = actionContext(world);

@@ -26,10 +26,24 @@ Generate a random name, personality, background, and family; redistribute up to 
 
 The shared-world roster, assignments, persistent Dream Realm, detailed injury system, and evolving techniques are **not implemented**. Fate is generated and hidden but does not yet influence events. Starting Memories and most Spell Attributes are descriptive for now. Combat uses a provisional `floor(attribute / 2)` modifier to fit the 7–21 total starting stat pool; this replaces the earlier proposed 10-centered scale pending playtesting. Higher trial ranks raise check difficulties, but do not yet change the story or rewards.
 
-## Optional local AI choices
+## Optional AI choices
 
 At a story decision, enter a free-text action and select **Ask local AI**. The interpreter compares it with the four authored choices and suggests an equivalent if one exists. Review the suggestion before confirming; it uses the normal game rules and rolls. The AI cannot create new outcomes or shortcuts yet. If it finds no match, you can revise your idea or use an authored choice. It can misinterpret an action, so check the suggestion before confirming.
 
-This feature requires [Ollama](https://ollama.com/) and a compatible model already installed and running **on the same device as the browser**. Under **Local AI setup**, enter the model's installed name and local server origin (default `http://127.0.0.1:11434`). Ollama must allow the game's browser origin via `OLLAMA_ORIGINS`; for example, on a computer running the GitHub Pages version, configure `OLLAMA_ORIGINS=https://jonesville2020.github.io` before starting Ollama. A locally hosted game needs its own origin instead. Restart Ollama after changing its configuration. Your browser may also require permission for access to a local network service.
+### Online AI (including iPhone)
 
-The game sends the current visible scene, recent events, character details, equipment, and typed action to this local server only when you ask. It never sends the hidden Fate score or enemy statistics. No external AI provider is used. On a phone, `localhost` refers to the phone itself, not a computer; the AI therefore requires a compatible local Ollama server on that phone. Normal authored choices work without AI on any supported browser. Remote AI servers and cross-device connections are not supported.
+Deploy the included Cloudflare Worker first; the GitHub Pages game cannot keep an API key secret. This requires a Cloudflare account with Workers enabled, Node.js, and an OpenAI API account with API billing. ChatGPT subscriptions do not include API billing.
+
+1. Clone this repository to a computer and open a terminal in its `worker` directory.
+2. Run `npx wrangler login` and authorize Cloudflare in your browser.
+3. Run `npx wrangler secret put OPENAI_API_KEY` and paste your OpenAI API key into the prompt, not into source code or chat.
+4. Run `npx wrangler deploy` and copy the resulting `https://...workers.dev` address.
+5. On your phone, open the GitHub Pages game, open **AI setup** in a story scene, select **Online**, and enter the Worker address. The game remembers it in that browser.
+
+The Worker permits the GitHub Pages origin, uses `gpt-4o-mini`, limits input and output sizes, and applies approximate per-IP and global per-minute limits in each Cloudflare location. **It is intentionally public and unauthenticated:** anyone can spoof the origin and use the endpoint, and the limits are neither globally strict nor a spending cap. Monitor usage and configure billing limits or alerts; disable the Worker or revoke the API key if necessary.
+
+The game sends the current visible scene, recent events, character details, equipment, and typed action to the Worker and OpenAI when requested. It does not send the hidden Fate score or enemy statistics. The Worker does not persist requests.
+
+### Local AI
+
+Alternatively, install [Ollama](https://ollama.com/) and a model **on the same device as the browser**. Select **Local** under AI setup and enter the model name and local server origin, usually `http://127.0.0.1:11434`. Configure Ollama's `OLLAMA_ORIGINS` to permit your game's origin and restart Ollama. On a phone, `localhost` refers to the phone itself, not a computer. Normal authored choices work without AI.

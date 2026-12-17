@@ -1,5 +1,5 @@
 import { stats, scenes, createRandomCharacter, sceneDescription, movePoint, startWorld, choose, attack, defend, retreat, criticalAction } from './engine.js';
-import { interpretAction, localEndpoint } from './ai.js';
+import { interpretAction, localEndpoint, onlineEndpoint } from './ai.js';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
@@ -46,7 +46,7 @@ function menu() {
     { id: 2, name: 'Sleeper II', description: 'One manual save; choose trial difficulty.' }
   ];
   app.innerHTML = `<section class="panel"><h2>Choose a world</h2><p>Survive a First Nightmare in a fortress under siege. Your choices, resources, and luck determine what happens.</p>
-    <p class="muted">Prototype: one trial and three possible Aspects. An optional local AI can interpret typed actions as existing choices. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
+    <p class="muted">Prototype: one trial and three possible Aspects. Optional AI can interpret typed actions as existing choices. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
     ${slots.map(slot => {
       let existing;
       try { existing = read(slot.id); } catch (error) { existing = { invalid: error.message }; }
@@ -77,12 +77,13 @@ function game() {
     const scene = scenes[world.scene];
     const settings = aiSettings();
     content = `<h2>${esc(scene.title)}</h2><p>${esc(sceneDescription(world))}</p><div class="choices">${scene.options.map((o, i) => button(o.label, 'choice', `data-index="${i}"`)).join('')}</div>
-      <form id="ai-form"><h3>Describe another action</h3><p class="muted">Local AI compares your idea with the four choices above. It cannot yet create new branches; an unsupported idea does not mean it is impossible in the world. Nothing happens until you confirm.</p>
+      <form id="ai-form"><h3>Describe another action</h3><p class="muted">AI compares your idea with the four choices above. It cannot yet create new branches; an unsupported idea does not mean it is impossible in the world. Nothing happens until you confirm.</p>
       <label for="free-action">What do you attempt?</label><textarea id="free-action" name="action" maxlength="500" required rows="3" ${aiBusy ? 'disabled' : ''}>${esc(actionDraft)}</textarea>
-      <details><summary>Local AI setup</summary><p class="muted">Requires Ollama running on this device with browser access enabled. Only the local endpoint is allowed. Your scene and character details are sent to it.</p>
-      <label for="ai-url">Ollama address</label><input id="ai-url" name="url" value="${esc(settings.url)}" required>
-      <label for="ai-model">Installed model name</label><input id="ai-model" name="model" value="${esc(settings.model)}" required></details>
-      <p><button class="primary" type="submit" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Thinking…' : 'Ask local AI'}</button></p></form>
+      <details><summary>AI setup</summary><p class="muted">Online AI sends your scene, character details, and action to OpenAI through your Cloudflare Worker and may incur costs. Local AI requires Ollama on this device.</p>
+      <label for="ai-provider">Provider</label><select id="ai-provider" name="provider"><option value="online" ${settings.provider === 'online' ? 'selected' : ''}>Online (Cloudflare / OpenAI)</option><option value="local" ${settings.provider === 'local' ? 'selected' : ''}>Local (Ollama)</option></select>
+      <label for="ai-url">Worker address or local Ollama address</label><input id="ai-url" name="url" value="${esc(settings.url)}">
+      <label for="ai-model">Local Ollama model name (local mode only)</label><input id="ai-model" name="model" value="${esc(settings.model)}"></details>
+      <p><button class="primary" type="submit" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Thinking…' : 'Ask AI'}</button></p></form>
       ${proposal ? `<section class="panel"><strong>${proposal.choice === null ? 'No supported match' : 'Suggested action'}</strong><p>${esc(proposal.explanation)}</p>${proposal.choice === null ? '' : `<p>${esc(scene.options[proposal.choice].label)}</p>${button('Confirm this action', 'ai-confirm', 'class="primary"')}`}</section>` : ''}`;
   } else if (world.phase === 'combat') {
     content = `<h2>The creature</h2><p>The bone-and-soot creature faces you. Its shell protects its body; its head and legs are exposed.${world.enemy.legWounded ? ' Its leg is wounded.' : ''}</p>
@@ -109,19 +110,23 @@ function run(action) {
   render();
 }
 function aiSettings() {
-  return { url: localStorage.getItem('fortress-ai-url') || 'http://127.0.0.1:11434', model: localStorage.getItem('fortress-ai-model') || '' };
+  return { provider: localStorage.getItem('fortress-ai-provider') || 'online', url: localStorage.getItem('fortress-ai-url') || '', model: localStorage.getItem('fortress-ai-model') || '' };
 }
 app.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.id === 'ai-form') {
     const data = new FormData(event.target);
-    const settings = { url: data.get('url'), model: data.get('model') };
+    const settings = { provider: data.get('provider'), url: data.get('url'), model: data.get('model') };
     const text = data.get('action');
     actionDraft = text;
     let before;
     try {
-      localEndpoint(settings.url);
-      if (!settings.model.trim()) throw new Error('Enter an installed local model name in Local AI setup.');
+      if (settings.provider === 'online') onlineEndpoint(settings.url);
+      else {
+        localEndpoint(settings.url);
+        if (!settings.model.trim()) throw new Error('Enter an installed local model name in AI setup.');
+      }
+      localStorage.setItem('fortress-ai-provider', settings.provider);
       localStorage.setItem('fortress-ai-url', settings.url);
       localStorage.setItem('fortress-ai-model', settings.model);
       before = JSON.stringify(world);
