@@ -28,21 +28,21 @@ The shared-world roster, assignments, persistent Dream Realm, detailed injury sy
 
 ## Optional AI choices
 
-At a story decision, enter a free-text action and select **Ask local AI**. The interpreter compares it with the four authored choices and suggests an equivalent if one exists. Review the suggestion before confirming; it uses the normal game rules and rolls. The AI cannot create new outcomes or shortcuts yet. If it finds no match, you can revise your idea or use an authored choice. It can misinterpret an action, so check the suggestion before confirming.
+At a story decision, enter a free-text action and select **Ask AI**. The interpreter compares it with the four authored choices and suggests an equivalent if one exists. Review the suggestion before confirming; it uses the normal game rules and rolls. The AI cannot create new outcomes or shortcuts yet. If it finds no match, you can revise your idea or use an authored choice. It can misinterpret an action, so check the suggestion before confirming.
 
 ### Online AI (including iPhone)
 
-Deploy the included Cloudflare Worker first; the GitHub Pages game cannot keep an API key secret. This requires a Cloudflare account with Workers enabled, Node.js, and an OpenAI API account with API billing. ChatGPT subscriptions do not include API billing.
+Deploy the included Cloudflare Worker first; the GitHub Pages game cannot keep an API key secret. This requires a Cloudflare account with Workers enabled, Node.js, and a Google AI Studio project with a Gemini API key. Gemini free-tier availability and quotas depend on the model, region, and project; see [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and your project quota. Charges can apply if billing is enabled.
 
 1. Clone this repository to a computer and open a terminal in its `worker` directory.
 2. Run `npx wrangler login` and authorize Cloudflare in your browser.
-3. Run `npx wrangler secret put OPENAI_API_KEY` and paste your OpenAI API key into the prompt, not into source code or chat.
+3. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey). Run `npx wrangler secret put GEMINI_API_KEY` and paste the key into the prompt, not into source code or chat.
 4. Run `npx wrangler deploy` and copy the resulting `https://...workers.dev` address.
 5. On your phone, open the GitHub Pages game, open **AI setup** in a story scene, select **Online**, and enter the Worker address. The game remembers it in that browser.
 
-The Worker permits the GitHub Pages origin, uses `gpt-4o-mini`, limits input and output sizes, and applies approximate per-IP and global per-minute limits in each Cloudflare location. **It is intentionally public and unauthenticated:** anyone can spoof the origin and use the endpoint, and the limits are neither globally strict nor a spending cap. Monitor usage and configure billing limits or alerts; disable the Worker or revoke the API key if necessary.
+The Worker permits the GitHub Pages origin, uses `gemini-2.5-flash-lite`, limits input and output sizes, and applies approximate per-IP and global per-minute limits in each Cloudflare location. **It is intentionally public and unauthenticated:** anyone can spoof the origin and use the endpoint, and the limits are neither globally strict nor a spending cap. Others can exhaust your quota or cause charges if billing is enabled. Monitor usage and configure billing limits or alerts; disable the Worker or revoke the API key if necessary. If upgrading an existing OpenAI Worker, add the Gemini secret and redeploy; remove the old OpenAI secret if no longer needed.
 
-The game sends the current visible scene, recent events, character details, equipment, and typed action to the Worker and OpenAI when requested. It does not send the hidden Fate score or enemy statistics. The Worker does not persist requests.
+The game sends the current visible scene, recent events, character details, equipment, and typed action to the Worker and Google Gemini when requested. It does not send the hidden Fate score or enemy statistics. The Worker does not persist requests. Review Google's current Gemini API data-use terms for your tier before using it.
 
 ### Local AI
 

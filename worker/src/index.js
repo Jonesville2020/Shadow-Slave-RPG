@@ -21,7 +21,7 @@ async function handle(request, env) {
   if (request.method === 'OPTIONS') return reply({}, 200);
   if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405);
   if (request.headers.get('Origin') !== origin) return reply({ error: 'Origin not allowed.' }, 403);
-  if (!env.OPENAI_API_KEY || !env.IP_LIMIT || !env.GLOBAL_LIMIT) return reply({ error: 'AI service is not configured.' }, 503);
+  if (!env.GEMINI_API_KEY || !env.IP_LIMIT || !env.GLOBAL_LIMIT) return reply({ error: 'AI service is not configured.' }, 503);
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return reply({ error: 'Client address is unavailable.' }, 400);
   const [perIp, total] = await Promise.all([env.IP_LIMIT.limit({ key: ip }), env.GLOBAL_LIMIT.limit({ key: 'all' })]);
@@ -58,22 +58,20 @@ async function handle(request, env) {
   }
   let response;
   try {
-    response = await fetch('https://api.openai.com/v1/chat/completions', {
+    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        max_tokens: 220,
-        messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify({ context: data.context, action: data.action }) }],
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'action_proposal', strict: true,
-            schema: {
-              type: 'object', additionalProperties: false,
-              properties: { choice: { type: ['integer', 'null'] }, explanation: { type: 'string' } },
-              required: ['choice', 'explanation']
-            }
+        systemInstruction: { parts: [{ text: instructions }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify({ context: data.context, action: data.action }) }] }],
+        generationConfig: {
+          maxOutputTokens: 256,
+          thinkingConfig: { thinkingBudget: 0 },
+          responseMimeType: 'application/json',
+          responseJsonSchema: {
+            type: 'object', additionalProperties: false,
+            properties: { choice: { type: ['integer', 'null'] }, explanation: { type: 'string' } },
+            required: ['choice', 'explanation']
           }
         }
       })
@@ -81,12 +79,16 @@ async function handle(request, env) {
   } catch {
     return reply({ error: 'Could not reach the AI provider.' }, 502);
   }
-  if (!response.ok) return reply({ error: 'The AI provider could not process the request. Check API billing and service settings.' }, 502);
+  if (response.status === 429) return reply({ error: 'Gemini quota or rate limit reached. Try again later and check your Google AI Studio quota.' }, 429);
+  if (!response.ok) return reply({ error: 'Gemini could not process the request. Check the API key, model availability, and project settings.' }, 502);
   try {
     const result = await response.json();
-    const message = result.choices[0].message;
-    if (message.refusal) return reply({ error: 'The AI declined this request. Try a different action.' }, 422);
-    const proposal = JSON.parse(message.content);
+    if (result.promptFeedback?.blockReason || ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'SPII'].includes(result.candidates?.[0]?.finishReason)) {
+      return reply({ error: 'The AI declined this request. Try a different action.' }, 422);
+    }
+    if (result.candidates?.[0]?.finishReason !== 'STOP') throw new Error('Incomplete response');
+    const text = result.candidates[0].content.parts.filter(part => typeof part.text === 'string').map(part => part.text).join('');
+    const proposal = JSON.parse(text);
     if (!proposal || !(proposal.choice === null || (Number.isInteger(proposal.choice) && proposal.choice >= 0 && proposal.choice < 4)) ||
         typeof proposal.explanation !== 'string' || !proposal.explanation.trim() || proposal.explanation.length > 700) throw new Error('Invalid proposal');
     return reply(proposal);
