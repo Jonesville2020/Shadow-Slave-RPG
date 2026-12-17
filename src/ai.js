@@ -1,4 +1,5 @@
 import { scenes, sceneDescription } from './engine.js';
+import { browserInterpret } from './browser-ai.js';
 
 export function localEndpoint(address) {
   let url;
@@ -43,6 +44,9 @@ export function validateProposal(value, world) {
 
 export async function interpretAction(world, text, settings, request = fetch) {
   if (!text.trim() || text.length > 500) throw new Error('Enter an action of up to 500 characters.');
+  if (settings.provider === 'browser') {
+    return validateProposal(await browserInterpret(actionContext(world), text.trim(), settings.onProgress), world);
+  }
   if (settings.provider === 'online') {
     const endpoint = onlineEndpoint(settings.url);
     let response;

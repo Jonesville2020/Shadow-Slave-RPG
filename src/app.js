@@ -14,6 +14,7 @@ let message = '';
 let proposal = null;
 let aiBusy = false;
 let actionDraft = '';
+let browserAiAccepted = false;
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const button = (text, action, extra = '') => `<button data-action="${action}" ${extra}>${esc(text)}</button>`;
 
@@ -79,8 +80,8 @@ function game() {
     content = `<h2>${esc(scene.title)}</h2><p>${esc(sceneDescription(world))}</p><div class="choices">${scene.options.map((o, i) => button(o.label, 'choice', `data-index="${i}"`)).join('')}</div>
       <form id="ai-form"><h3>Describe another action</h3><p class="muted">AI compares your idea with the four choices above. It cannot yet create new branches; an unsupported idea does not mean it is impossible in the world. Nothing happens until you confirm.</p>
       <label for="free-action">What do you attempt?</label><textarea id="free-action" name="action" maxlength="500" required rows="3" ${aiBusy ? 'disabled' : ''}>${esc(actionDraft)}</textarea>
-      <details><summary>AI setup</summary><p class="muted">Online AI sends your scene, character details, and action through your configured Cloudflare Worker. The current Worker uses Google Gemini and may incur costs; an older Worker must be updated. Local AI requires Ollama on this device.</p>
-      <label for="ai-provider">Provider</label><select id="ai-provider" name="provider"><option value="online" ${settings.provider === 'online' ? 'selected' : ''}>Online (Cloudflare / Gemini)</option><option value="local" ${settings.provider === 'local' ? 'selected' : ''}>Local (Ollama)</option></select>
+      <details><summary>AI setup</summary><p class="muted">On-device AI is experimental. The first request downloads a model and engine (hundreds of MB); it needs WebGPU and may not work on every phone. The model runs locally; its files are downloaded from model hosts. Online AI sends your scene to a configured Cloudflare Worker and Google Gemini. Local Ollama requires an Ollama server on this device.</p>
+      <label for="ai-provider">Provider</label><select id="ai-provider" name="provider"><option value="browser" ${settings.provider === 'browser' ? 'selected' : ''}>On-device (experimental)</option><option value="online" ${settings.provider === 'online' ? 'selected' : ''}>Online (Cloudflare / Gemini)</option><option value="local" ${settings.provider === 'local' ? 'selected' : ''}>Local (Ollama)</option></select>
       <label for="ai-url">Worker address or local Ollama address</label><input id="ai-url" name="url" value="${esc(settings.url)}">
       <label for="ai-model">Local Ollama model name (local mode only)</label><input id="ai-model" name="model" value="${esc(settings.model)}"></details>
       <p><button class="primary" type="submit" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Thinking…' : 'Ask AI'}</button></p></form>
@@ -110,7 +111,7 @@ function run(action) {
   render();
 }
 function aiSettings() {
-  return { provider: localStorage.getItem('fortress-ai-provider') || 'online', url: localStorage.getItem('fortress-ai-url') || '', model: localStorage.getItem('fortress-ai-model') || '' };
+  return { provider: localStorage.getItem('fortress-ai-provider') || 'browser', url: localStorage.getItem('fortress-ai-url') || '', model: localStorage.getItem('fortress-ai-model') || '' };
 }
 app.addEventListener('submit', event => {
   event.preventDefault();
@@ -122,19 +123,31 @@ app.addEventListener('submit', event => {
     let before;
     try {
       if (settings.provider === 'online') onlineEndpoint(settings.url);
-      else {
+      else if (settings.provider === 'local') {
         localEndpoint(settings.url);
         if (!settings.model.trim()) throw new Error('Enter an installed local model name in AI setup.');
+      } else if (settings.provider === 'browser') {
+        if (!navigator.gpu || !globalThis.Worker) throw new Error('On-device AI requires a browser with WebGPU and web workers.');
+        if (!browserAiAccepted && !confirm('On-device AI downloads hundreds of MB of model files from external hosts. Continue?')) return;
+        browserAiAccepted = true;
+      } else {
+        throw new Error('Select a supported AI provider.');
       }
       localStorage.setItem('fortress-ai-provider', settings.provider);
       localStorage.setItem('fortress-ai-url', settings.url);
       localStorage.setItem('fortress-ai-model', settings.model);
       before = JSON.stringify(world);
     } catch (error) { message = error.message; render(); return; }
-    proposal = null; aiBusy = true; message = ''; render();
+    settings.onProgress = progress => {
+      if (screen === 'game' && JSON.stringify(world) === before) {
+        notice.textContent = Number.isFinite(progress) ? `Preparing on-device AI: ${Math.round(progress * 100)}%` : 'Preparing on-device AI…';
+      }
+    };
+    proposal = null; aiBusy = true; message = settings.provider === 'browser' ? 'Preparing on-device AI. This may take several minutes.' : ''; render();
     interpretAction(world, text, settings).then(result => {
       if (screen !== 'game' || JSON.stringify(world) !== before) return;
       proposal = { ...result, text, before };
+      message = '';
     }).catch(error => {
       if (screen === 'game' && JSON.stringify(world) === before) message = error.message;
     }).finally(() => { aiBusy = false; render(); });

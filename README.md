@@ -30,6 +30,12 @@ The shared-world roster, assignments, persistent Dream Realm, detailed injury sy
 
 At a story decision, enter a free-text action and select **Ask AI**. The interpreter compares it with the four authored choices and suggests an equivalent if one exists. Review the suggestion before confirming; it uses the normal game rules and rolls. The AI cannot create new outcomes or shortcuts yet. If it finds no match, you can revise your idea or use an authored choice. It can misinterpret an action, so check the suggestion before confirming.
 
+### On-device AI (experimental)
+
+In Safari, open a story decision, select **On-device (experimental)** under **AI setup**, type an action, and select **Ask AI**. Confirm the download when prompted. WebGPU, the `shader-f16` feature, and sufficient memory and storage are required; support varies by device and browser. The first run downloads the WebLLM engine and SmolLM2 360M model files from external hosts, which can total hundreds of megabytes. Keep the page open while it loads. The browser may delete cached files, requiring another download. Running the model can be slow or fail on an iPhone due to memory limits. Authored choices remain available if it fails.
+
+The scene and action are processed on your device, not sent to an AI service. The hosts providing the model and engine can see the download request. The small model may misunderstand an action, so always review the suggested choice. This mode has not been verified on every iPhone.
+
 ### Online AI (including iPhone)
 
 Deploy the included Cloudflare Worker first; the GitHub Pages game cannot keep an API key secret. This requires a Cloudflare account with Workers enabled, Node.js, and a Google AI Studio project with a Gemini API key. Gemini free-tier availability and quotas depend on the model, region, and project; see [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and your project quota. Charges can apply if billing is enabled.

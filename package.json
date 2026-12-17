@@ -3,7 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
   "scripts": {
+    "build:browser-ai": "esbuild src/browser-ai-worker.js --bundle --format=esm --minify --outfile=assets/browser-ai-worker.js",
     "test": "node --test"
   }
 }
