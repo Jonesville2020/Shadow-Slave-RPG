@@ -15,4 +15,8 @@ input, select { background: #101318; color: #eee; box-sizing: border-box; max-wi
 label { display: block; margin: .8rem 0 .3rem; } .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .45rem; } .stat { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
 .stat button { padding: .2rem .55rem; } ul { padding-left: 1.3rem; line-height: 1.6; } #notice:not(:empty) { padding: .7rem; margin-bottom: 1rem; background: #493c2e; }
-@media(max-width: 700px) { .layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
+@media(max-width: 700px) {
+  .layout { grid-template-columns: 1fr; }
+  header { align-items: flex-start; flex-direction: column; }
+  button, input, select { min-height: 44px; }
+}
