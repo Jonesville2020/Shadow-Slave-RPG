@@ -1,4 +1,5 @@
-import { stats, backgroundsList, scenes, createCharacter, movePoint, startWorld, choose, attack, defend, retreat, criticalAction } from './engine.js';
+import { stats, scenes, createRandomCharacter, sceneDescription, movePoint, startWorld, choose, attack, defend, retreat, criticalAction } from './engine.js';
+import { interpretAction, localEndpoint } from './ai.js';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
@@ -10,6 +11,9 @@ let selectedSlot = null;
 let replacing = false;
 let screen = 'menu';
 let message = '';
+let proposal = null;
+let aiBusy = false;
+let actionDraft = '';
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const button = (text, action, extra = '') => `<button data-action="${action}" ${extra}>${esc(text)}</button>`;
 
@@ -42,7 +46,7 @@ function menu() {
     { id: 2, name: 'Sleeper II', description: 'One manual save; choose trial difficulty.' }
   ];
   app.innerHTML = `<section class="panel"><h2>Choose a world</h2><p>Survive a First Nightmare in a fortress under siege. Your choices, resources, and luck determine what happens.</p>
-    <p class="muted">Prototype: one trial and three possible Aspects. Four authored choices per scene; local AI, free-form actions, multiple characters, and the wider world are not available yet. Saves are stored only in this browser.</p></section>
+    <p class="muted">Prototype: one trial and three possible Aspects. An optional local AI can interpret typed actions as existing choices. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
     ${slots.map(slot => {
       let existing;
       try { existing = read(slot.id); } catch (error) { existing = { invalid: error.message }; }
@@ -52,10 +56,8 @@ function menu() {
     }).join('')}`;
 }
 function questionnaire() {
-  app.innerHTML = `<section class="panel"><h2>Create a character</h2><p>Family, age, Fate, First Nightmare role, Spell Attributes and initial stats are generated. Your answers influence your stats.</p>
-    <form id="character-form"><label for="name">Name</label><input id="name" name="name" maxlength="60" required>
-    <label for="background">What best describes your background?</label><select id="background" name="background">${backgroundsList.map(x => `<option>${x}</option>`).join('')}</select>
-    <label for="personality">How would you describe your personality?</label><input id="personality" name="personality" maxlength="100" required placeholder="e.g. cautious but loyal">
+  app.innerHTML = `<section class="panel"><h2>Create a character</h2><p>Name, background, personality, family, age, Fate, First Nightmare role, Spell Attributes and initial stats are randomly generated.</p>
+    <form id="character-form">
     ${selectedSlot !== 0 ? '<label for="difficulty">First Nightmare rank</label><select id="difficulty" name="difficulty"><option>Dormant</option><option>Awakened</option><option>Fallen</option></select><p class="muted">Higher ranks increase check difficulty in this prototype; rewards are not guaranteed.</p>' : ''}
     <p><button class="primary" type="submit">Generate character</button> ${button('Back', 'menu', 'type="button"')}</p></form></section>`;
 }
@@ -73,8 +75,15 @@ function game() {
   let content = '';
   if (world.phase === 'scene') {
     const scene = scenes[world.scene];
-    content = `<h2>${esc(scene.title)}</h2><p>${esc(scene.text)}</p><div class="choices">${scene.options.map((o, i) => button(o.label, 'choice', `data-index="${i}"`)).join('')}</div>
-      <p class="muted">Free-form actions and the local AI interpreter are planned, but are not available in this prototype.</p>`;
+    const settings = aiSettings();
+    content = `<h2>${esc(scene.title)}</h2><p>${esc(sceneDescription(world))}</p><div class="choices">${scene.options.map((o, i) => button(o.label, 'choice', `data-index="${i}"`)).join('')}</div>
+      <form id="ai-form"><h3>Describe another action</h3><p class="muted">Local AI compares your idea with the four choices above. It cannot yet create new branches; an unsupported idea does not mean it is impossible in the world. Nothing happens until you confirm.</p>
+      <label for="free-action">What do you attempt?</label><textarea id="free-action" name="action" maxlength="500" required rows="3" ${aiBusy ? 'disabled' : ''}>${esc(actionDraft)}</textarea>
+      <details><summary>Local AI setup</summary><p class="muted">Requires Ollama running on this device with browser access enabled. Only the local endpoint is allowed. Your scene and character details are sent to it.</p>
+      <label for="ai-url">Ollama address</label><input id="ai-url" name="url" value="${esc(settings.url)}" required>
+      <label for="ai-model">Installed model name</label><input id="ai-model" name="model" value="${esc(settings.model)}" required></details>
+      <p><button class="primary" type="submit" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'Thinking…' : 'Ask local AI'}</button></p></form>
+      ${proposal ? `<section class="panel"><strong>${proposal.choice === null ? 'No supported match' : 'Suggested action'}</strong><p>${esc(proposal.explanation)}</p>${proposal.choice === null ? '' : `<p>${esc(scene.options[proposal.choice].label)}</p>${button('Confirm this action', 'ai-confirm', 'class="primary"')}`}</section>` : ''}`;
   } else if (world.phase === 'combat') {
     content = `<h2>The creature</h2><p>The bone-and-soot creature faces you. Its shell protects its body; its head and legs are exposed.${world.enemy.legWounded ? ' Its leg is wounded.' : ''}</p>
       ${world.pendingAttack ? `<p>It strikes. Choose a reaction:</p><div class="choices">${button('Dodge (2 stamina)', 'defend', `data-kind="dodge" ${c.stamina < 2 ? 'disabled' : ''}`)} ${button('Block (2 stamina)', 'defend', `data-kind="block" ${c.stamina < 2 ? 'disabled' : ''}`)} ${button('Take the hit', 'defend', 'data-kind="none"')}</div>` :
@@ -99,12 +108,37 @@ function run(action) {
   try { action(); } catch (error) { message = `Unable to complete that action: ${error.message}`; }
   render();
 }
+function aiSettings() {
+  return { url: localStorage.getItem('fortress-ai-url') || 'http://127.0.0.1:11434', model: localStorage.getItem('fortress-ai-model') || '' };
+}
 app.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target.id === 'ai-form') {
+    const data = new FormData(event.target);
+    const settings = { url: data.get('url'), model: data.get('model') };
+    const text = data.get('action');
+    actionDraft = text;
+    let before;
+    try {
+      localEndpoint(settings.url);
+      if (!settings.model.trim()) throw new Error('Enter an installed local model name in Local AI setup.');
+      localStorage.setItem('fortress-ai-url', settings.url);
+      localStorage.setItem('fortress-ai-model', settings.model);
+      before = JSON.stringify(world);
+    } catch (error) { message = error.message; render(); return; }
+    proposal = null; aiBusy = true; message = ''; render();
+    interpretAction(world, text, settings).then(result => {
+      if (screen !== 'game' || JSON.stringify(world) !== before) return;
+      proposal = { ...result, text, before };
+    }).catch(error => {
+      if (screen === 'game' && JSON.stringify(world) === before) message = error.message;
+    }).finally(() => { aiBusy = false; render(); });
+    return;
+  }
   if (event.target.id !== 'character-form') return;
   run(() => {
     const data = new FormData(event.target);
-    draft = createCharacter(data.get('name'), data.get('background'), data.get('personality'));
+    draft = createRandomCharacter();
     draft.difficulty = data.get('difficulty') || 'Dormant';
     screen = 'draft'; message = '';
   });
@@ -114,6 +148,7 @@ app.addEventListener('click', event => {
   if (!el) return;
   run(() => {
     const action = el.dataset.action;
+    if (action !== 'ai-confirm') { proposal = null; actionDraft = ''; }
     if (action === 'menu') {
       if (world?.mode === 'sleeper' && screen === 'game' && !confirm('Unsaved progress will be lost. Return to the menu?')) return;
       world = null; screen = 'menu'; message = '';
@@ -135,6 +170,10 @@ app.addEventListener('click', event => {
     } else if (action === 'successor') {
       selectedSlot = world.slot; replacing = false; screen = 'questionnaire'; message = 'Create a new character in the same world.';
     } else if (action === 'save') save();
+    else if (action === 'ai-confirm') {
+      if (!proposal || proposal.choice === null || proposal.before !== JSON.stringify(world)) throw new Error('The situation has changed; ask the AI again.');
+      choose(world, proposal.choice); proposal = null; actionDraft = ''; changed();
+    }
     else if (action === 'reload') {
       if (!confirm('Discard unsaved progress and reload the last manual save?')) return;
       const saved = read(world.slot);

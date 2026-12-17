@@ -6,6 +6,8 @@ const backgrounds = {
   Negotiator: ['Social', 'Will']
 };
 export const backgroundsList = Object.keys(backgrounds);
+const names = ['Ari Vale', 'Mira Chen', 'Jonah Reed', 'Nadia Wells', 'Elias Park', 'Tessa Hale', 'Rowan Ellis', 'Leah Mercer'];
+const personalities = ['cautious and observant', 'warm but stubborn', 'quiet and resourceful', 'bold and protective', 'curious and skeptical', 'patient and determined'];
 const traits = [
   { name: 'Night Sight', detail: 'You see more clearly in darkness.' },
   { name: 'Steady Nerves', detail: 'You remain composed under pressure.' },
@@ -18,7 +20,7 @@ const traits = [
 const scenes = [
   {
     title: 'The awakening',
-    text: 'You wake in a stranger’s body as bells ring through a ruined fortress. Beyond the walls, a siege has begun. The Spell gives one command: survive the fall of the fortress.',
+    text: 'You wake on cold flagstones in a stranger’s body. Bells hammer overhead; dust falls from the ceiling each time something strikes the outer wall. A frightened survivor crouches beside a supply chest, and a faded map hangs by the doorway. Beyond it lies a corridor choked with smoke. The Spell gives one command: survive the fall of the fortress.',
     options: [
       { label: 'Examine your surroundings and look for a route out', stat: 'Perception', target: 9, success: 'You find a service passage on a faded map.', flag: 'route', fail: 'The map is ruined, but you learn the corridor ahead is clear.' },
       { label: 'Search for a weapon', stat: 'Intellect', target: 9, success: 'You find a serviceable spear.', flag: 'weapon', fail: 'You find only broken tools.' },
@@ -28,7 +30,7 @@ const scenes = [
   },
   {
     title: 'The barred corridor',
-    text: 'Dust pours from the ceiling. Beyond a fallen beam, voices call for help; another passage descends into darkness.',
+    text: 'A timber beam has fallen across the corridor. On its far side, several people are trapped behind loose stone, calling for help. Above them, the ceiling sheds dust with every impact. To your left, a narrow passage slopes into unlit cellars; you cannot see where it leads.',
     options: [
       { label: 'Lift the beam and help the trapped survivors', stat: 'Strength', target: 12, success: 'You free several survivors.', flag: 'rescued', fail: 'The beam shifts, bruising you before you pull free.', damage: 2 },
       { label: 'Search for another way around the beam', stat: 'Perception', target: 10, success: 'You find an opening and guide a survivor through.', flag: 'rescued', fail: 'You lose precious time searching.' },
@@ -38,7 +40,7 @@ const scenes = [
   },
   {
     title: 'Something in the walls',
-    text: 'A deep scratching sounds behind the stone. A wounded guard points toward the gate, but you notice black marks around a sealed chamber.',
+    text: 'In a vaulted hall, a wounded guard sits against a pillar, pressing a hand to his side. He points toward the courtyard and the outer gate beyond it. Deep scratching comes from behind a sealed stone door; black marks ring its frame. The guard has a spare spear within reach.',
     options: [
       { label: 'Inspect the marks and the chamber', stat: 'Intellect', target: 11, success: 'The marks suggest the creature was sealed inside, not sent by the attackers.', flag: 'clue', fail: 'You cannot decipher the marks before the scratching grows louder.' },
       { label: 'Treat the guard’s wound', stat: 'Will', target: 10, success: 'The guard gives you a field dressing in thanks.', flag: 'bandage', fail: 'You do what you can, but the guard cannot help you.' },
@@ -48,7 +50,7 @@ const scenes = [
   },
   {
     title: 'The courtyard',
-    text: 'The inner gate splinters. Survivors scatter as a creature of bone and soot emerges from beneath the fortress. Its head and legs are exposed; a shell shields its body.',
+    text: 'You emerge onto a smoke-filled courtyard. A crack splits the flagstones and a creature of bone and soot claws its way out. A guard whose name was called Mara rushes it; the creature kills her with a single blow, leaving her beside the breach. Survivors scatter toward the outer gate across the yard. The creature stands between you and the gate: its head and legs are exposed, but a hard shell covers its body. Broken masonry lies at the edge of the yard.',
     options: [
       { label: 'Confront the creature to clear a path', combat: true },
       { label: 'Lead survivors through the service passage', stat: 'Social', target: 12, success: 'You guide survivors toward the outer gate.', flag: 'rescued', fail: 'Panic breaks the group apart; you take a blow in the crush.', damage: 3 },
@@ -58,7 +60,7 @@ const scenes = [
   },
   {
     title: 'The fall',
-    text: 'The fortress shudders. The outer wall is breaking apart, and the gate is almost within reach.',
+    text: 'The outer wall shudders beneath another impact. Stones fall around the gate, whose timbers bow inward. Through its opening you can see a narrow road leading away from the fortress; cries echo behind you as the walls begin to fail.',
     options: [
       { label: 'Run for the gate', stat: 'Agility', target: 11, success: 'You reach the gate as the fortress falls.', ending: 'escape', fail: 'Falling stone catches you before you reach safety.', lethal: true },
       { label: 'Return for the remaining survivors', stat: 'Will', target: 13, success: 'You lead the last survivors out, moments before the collapse.', ending: 'rescue', fail: 'You cannot get everyone clear of the falling wall.', lethal: true },
@@ -93,6 +95,26 @@ export function createCharacter(name, background, personality, random = Math.ran
     stamina: 10 + attributes.Endurance, maxStamina: 10 + attributes.Endurance,
     rank: 'Unawakened', aspect: null, flaw: null
   };
+}
+export function createRandomCharacter(random = Math.random) {
+  return createCharacter(pick(names, random), pick(backgroundsList, random), pick(personalities, random), random);
+}
+export function sceneDescription(world) {
+  const scene = scenes[world.scene];
+  if (!scene) return '';
+  let text = scene.text;
+  if (world.scene === 0) text += ` In this life you were ${world.character.background.toLowerCase()}; here, your unfamiliar clothes mark you as a ${world.character.role}.`;
+  if (world.scene === 3 && world.flags.clue) text += ' You remember the black marks: the creature may have been sealed inside the fortress.';
+  if (world.scene === 4) {
+    if (world.flags.creatureDefeated) text += ' Behind you, the creature lies where you defeated it in the courtyard.';
+    else if (world.flags.courtyardOutcome === 'sneaked') text += ' Looking back from the gate, you can still see the creature in the courtyard, beside Mara’s body. It has not followed you yet.';
+    else if (world.flags.courtyardOutcome === 'blocked') text += ' Looking back, you see the creature struggling on the far side of the fallen masonry; Mara’s body still lies by the breach.';
+    else if (world.flags.courtyardOutcome === 'retreated') text += ' The creature remains in the courtyard behind you, near Mara’s body. It has not followed you to the gate.';
+    else if (world.flags.courtyardOutcome === 'led') text += ' The survivors you guided are with you near the gate. Looking back, you see the creature in the courtyard, near Mara’s body.';
+    else if (world.flags.courtyardOutcome) text += ' Looking back, you see the creature moving among the scattered survivors in the courtyard. Mara’s body lies by the breach; smoke and movement prevent you from seeing how the others have fared.';
+    else text += ' Smoke blocks your view of the courtyard and the creature.';
+  }
+  return text;
 }
 export function movePoint(character, from, to) {
   if (!stats.includes(from) || !stats.includes(to) || from === to || character.adjustments >= 4 || character.attributes[from] <= 0 || character.attributes[to] >= 100) return false;
@@ -152,6 +174,7 @@ export function choose(world, index, random = Math.random) {
   if (world.scene === 4 && (world.flags.route || world.flags.blocked || world.flags.stealth)) target -= 2;
   const success = rollCheck(world, option.stat, target, random);
   world.log.unshift(success ? option.success : option.fail);
+  if (world.scene === 3) world.flags.courtyardOutcome = success && index === 3 ? 'sneaked' : success && index === 2 ? 'blocked' : success && index === 1 ? 'led' : 'scattered';
   if (success && option.flag) world.flags[option.flag] = true;
   if (!success && option.lethal) return die(world, 'The fortress falls. Your character has died.');
   if (!success && option.damage) injury(world, option.damage);
@@ -195,6 +218,7 @@ export function retreat(world, random = Math.random) {
   if (world.phase !== 'combat' || world.pendingAttack) return;
   world.minutes += .1;
   if (rollCheck(world, 'Agility', world.enemy.legWounded ? 9 : 12, random)) {
+    world.flags.courtyardOutcome = 'retreated';
     world.log.unshift('You escape the creature and reach the outer wall.'); world.scene++; world.phase = 'scene';
   } else {
     world.log.unshift('The creature cuts off your retreat.'); world.pendingAttack = true;
