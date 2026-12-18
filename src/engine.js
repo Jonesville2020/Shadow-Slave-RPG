@@ -8,8 +8,23 @@ const backgrounds = {
   Negotiator: ['Social', 'Will']
 };
 export const backgroundsList = Object.keys(backgrounds);
-const names = ['Ari Vale', 'Mira Chen', 'Jonah Reed', 'Nadia Wells', 'Elias Park', 'Tessa Hale', 'Rowan Ellis', 'Leah Mercer'];
-const personalities = ['cautious and observant', 'warm but stubborn', 'quiet and resourceful', 'bold and protective', 'curious and skeptical', 'patient and determined'];
+const names = {
+  male: ['Jonah', 'Elias', 'Adrian', 'Marcus', 'Leon', 'Noah', 'Caleb', 'Darius', 'Samir', 'Jin'],
+  female: ['Mira', 'Nadia', 'Tessa', 'Leah', 'Amara', 'Elena', 'Sora', 'Maya', 'Iris', 'Nia']
+};
+const surnames = ['Vale', 'Chen', 'Reed', 'Wells', 'Park', 'Hale', 'Ellis', 'Mercer', 'Singh', 'Brooks'];
+const personalities = [
+  'cautious and observant', 'warm but stubborn', 'quiet and resourceful', 'bold and protective',
+  'curious and skeptical', 'patient and determined', 'playful but anxious', 'ambitious and disciplined',
+  'gentle and resilient', 'blunt but loyal', 'charming and secretive', 'practical and generous',
+  'idealistic and impulsive', 'reserved and compassionate', 'competitive but fair', 'wary and independent',
+  'optimistic and adaptable', 'serious and principled', 'restless and inventive', 'stoic but empathetic',
+  'confident and outspoken', 'shy but courageous', 'mischievous and quick-witted', 'methodical and distrustful',
+  'sociable and adventurous', 'thoughtful and forgiving', 'proud and tenacious', 'calm under pressure',
+  'impatient and passionate', 'careful and ambitious', 'friendly but guarded', 'imaginative and persistent',
+  'daring and compassionate', 'analytical and patient', 'sarcastic but dependable', 'humble and determined',
+  'cheerful and protective', 'skeptical and kind', 'calculating and self-reliant', 'impulsive but honest'
+];
 const traits = [
   { name: 'Night Sight', detail: 'You see more clearly in darkness.' },
   { name: 'Steady Nerves', detail: 'You remain composed under pressure.' },
@@ -98,8 +113,11 @@ export function createCharacter(name, background, personality, random = Math.ran
     rank: 'Unawakened', aspect: null, flaw: null
   };
 }
-export function createRandomCharacter(random = Math.random) {
-  return createCharacter(pick(names, random), pick(backgroundsList, random), pick(personalities, random), random);
+export function createRandomCharacter(random = Math.random, gender = pick(['male', 'female'], random)) {
+  if (!Object.hasOwn(names, gender)) throw new Error('Choose male or female for your character.');
+  const character = createCharacter(`${pick(names[gender], random)} ${pick(surnames, random)}`, pick(backgroundsList, random), pick(personalities, random), random);
+  character.gender = gender;
+  return character;
 }
 export function sceneDescription(world) {
   if (world.storyScene) return fortressDescription(world);

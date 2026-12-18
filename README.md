@@ -22,7 +22,7 @@ Phone saves stay in that phone's browser; they do not sync with a computer or an
 
 ## Prototype scope
 
-Generate a random name, personality, background, and family; redistribute up to four points; explore branching fortress routes; and receive an Aspect and Flaw if successful. Choices appear five at a time; use the stars to save favorites for the current scene. Some choices require a role, Spell Attribute, equipment, or earlier discovery. There are ten authored survival endings; the time required to explore every route has not yet been measured.
+Choose male or female, then generate a random name, personality, background, and family; redistribute up to four points; explore branching fortress routes; and receive an Aspect and Flaw if successful. Choices appear five at a time; use the stars to save favorites for the current scene. Some choices require a role, Spell Attribute, equipment, or earlier discovery. There are ten authored survival endings; the time required to explore every route has not yet been measured.
 
 The shared-world roster, assignments, persistent Dream Realm, detailed injury system, and evolving techniques are **not implemented**. Fate is generated and hidden but does not yet influence events. Starting Memories and most Spell Attributes are descriptive for now. Combat uses a provisional `floor(attribute / 2)` modifier to fit the 7–21 total starting stat pool; this replaces the earlier proposed 10-centered scale pending playtesting. Higher trial ranks raise check difficulties, but do not yet change the story or rewards.
 

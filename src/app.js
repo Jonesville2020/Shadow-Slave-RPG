@@ -60,13 +60,14 @@ function menu() {
     }).join('')}`;
 }
 function questionnaire() {
-  app.innerHTML = `<section class="panel"><h2>Create a character</h2><p>Name, background, personality, family, age, Fate, First Nightmare role, Spell Attributes and initial stats are randomly generated.</p>
+  app.innerHTML = `<section class="panel"><h2>Create a character</h2><p>Choose your character's gender. Name, background, personality, family, age, Fate, First Nightmare role, Spell Attributes and initial stats are randomly generated.</p>
     <form id="character-form">
+    <label for="gender">Gender</label><select id="gender" name="gender" required><option value="" selected disabled>Choose one</option><option value="male">Male</option><option value="female">Female</option></select>
     ${selectedSlot !== 0 ? '<label for="difficulty">First Nightmare rank</label><select id="difficulty" name="difficulty"><option>Dormant</option><option>Awakened</option><option>Fallen</option></select><p class="muted">Higher ranks increase check difficulty in this prototype; rewards are not guaranteed.</p>' : ''}
     <p><button class="primary" type="submit">Generate character</button> ${button('Back', 'menu', 'type="button"')}</p></form></section>`;
 }
 function draftScreen() {
-  app.innerHTML = `<section class="panel"><h2>${esc(draft.name)}</h2><p>Age ${draft.age} · ${esc(draft.family)} · ${esc(draft.background)} · ${esc(draft.personality)}</p>
+  app.innerHTML = `<section class="panel"><h2>${esc(draft.name)}</h2><p>Age ${draft.age} · ${esc(draft.gender)} · ${esc(draft.family)} · ${esc(draft.background)} · ${esc(draft.personality)}</p>
     <p>${draft.hasMemory ? 'Your family entrusted you with a simple charm Memory.' : 'You begin without a family Memory.'}</p>
     <h3>Numerical attributes</h3><p>${draft.points} total points · ${4 - draft.adjustments} point moves remaining. Each score is between 0 and 100.</p>
     <div class="stats">${stats.map(s => `<div class="stat"><span>${s}</span><strong>${draft.attributes[s]}</strong></div>`).join('')}</div>
@@ -121,7 +122,7 @@ function game() {
       <p class="muted">The prototype ends here. The Dream Realm, later advancement, and ongoing world are planned but not yet implemented.</p>`;
   }
   app.innerHTML = `<div class="layout"><div><section class="panel">${content}</section><section class="panel"><h3>Recent events</h3><ul>${world.log.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section></div>
-    <aside><section class="panel"><h3>${esc(c.name)}</h3><p>${esc(c.rank)} · ${esc(c.role)} · age ${c.age}</p><p>Health: ${c.health}/${c.maxHealth}<br>Stamina: ${c.stamina}/${c.maxStamina}<br>Essence: unavailable</p>
+    <aside><section class="panel"><h3>${esc(c.name)}</h3><p>${esc(c.rank)} · ${esc(c.role)} · age ${c.age}${c.gender ? ` · ${esc(c.gender)}` : ''}</p><p>Health: ${c.health}/${c.maxHealth}<br>Stamina: ${c.stamina}/${c.maxStamina}<br>Essence: unavailable</p>
     <h3>Attributes</h3><div class="stats">${stats.map(s => `<div class="stat"><span>${s}</span><strong>${c.attributes[s]}</strong></div>`).join('')}</div>
     <h3>Spell Attributes</h3><p class="muted">These traits are descriptive in this prototype.</p><ul>${c.traits.map(t => `<li><strong>${esc(t.name)}</strong>: ${esc(t.detail)}</li>`).join('')}</ul>
     ${c.hasMemory ? '<p>Family Memory: a simple charm.</p>' : ''}${world.flags.reward ? '<p>Memory: a faintly glowing charm.</p>' : ''}${world.flags.weapon ? '<p>Equipment: spear</p>' : ''}${world.flags.bandage ? '<p>Equipment: field dressing</p>' : ''}
@@ -177,7 +178,7 @@ app.addEventListener('submit', event => {
   if (event.target.id !== 'character-form') return;
   run(() => {
     const data = new FormData(event.target);
-    draft = createRandomCharacter();
+    draft = createRandomCharacter(Math.random, data.get('gender'));
     draft.difficulty = data.get('difficulty') || 'Dormant';
     screen = 'draft'; message = '';
   });

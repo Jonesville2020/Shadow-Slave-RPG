@@ -17,6 +17,18 @@ test('random characters contain an identity and their generated stats use the sh
   assert.notEqual(createRandomCharacter(constant(.8)).name, c.name);
 });
 
+test('character gender is selected and personalities offer varied random outcomes', () => {
+  const male = createRandomCharacter(constant(.2), 'male');
+  const female = createRandomCharacter(constant(.2), 'female');
+  assert.equal(male.gender, 'male');
+  assert.equal(female.gender, 'female');
+  assert.notEqual(male.name, female.name);
+  assert.equal(JSON.parse(JSON.stringify(female)).gender, 'female');
+  const personalities = new Set(Array.from({ length: 40 }, (_, i) => createRandomCharacter(constant((i + .5) / 40), 'female').personality));
+  assert.equal(personalities.size, 40);
+  assert.throws(() => createRandomCharacter(constant(.2), 'invalid'), /Choose male or female/);
+});
+
 test('scene context follows the outcome of sneaking past the creature', () => {
   const w = world();
   w.scene = 3;
