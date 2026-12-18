@@ -4,7 +4,11 @@ import { createRandomCharacter, startWorld, choose, sceneDescription } from '../
 import { actionContext, interpretAction, localEndpoint } from '../src/ai.js';
 
 const constant = value => () => value;
-const world = () => startWorld('nightmare', 0, createRandomCharacter(constant(.2)));
+const world = () => {
+  const w = startWorld('nightmare', 0, createRandomCharacter(constant(.2)));
+  delete w.storyScene;
+  return w;
+};
 
 test('random characters contain an identity and their generated stats use the shared pool', () => {
   const c = createRandomCharacter(constant(.2));

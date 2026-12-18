@@ -4,6 +4,11 @@ import { createCharacter, movePoint, startWorld, choose, attack, defend, critica
 
 const constant = value => () => value;
 function character() { return createCharacter('Ari', 'Guard', 'Careful', constant(.1)); }
+function legacyWorld(...args) {
+  const world = startWorld(...args);
+  delete world.storyScene;
+  return world;
+}
 
 test('generation and point adjustment preserve the total and limit transfers', () => {
   const c = character();
@@ -20,7 +25,7 @@ test('generation and point adjustment preserve the total and limit transfers', (
 test('each scene offers four choices, and a successful path grants an aspect and flaw', () => {
   assert.equal(scenes.length, 5);
   assert.ok(scenes.every(scene => scene.options.length === 4));
-  const w = startWorld('nightmare', 0, character());
+  const w = legacyWorld('nightmare', 0, character());
   for (const index of [0, 0, 0, 1, 0]) choose(w, index, constant(.99));
   assert.equal(w.phase, 'won');
   assert.equal(w.character.rank, 'Dormant');
@@ -28,7 +33,7 @@ test('each scene offers four choices, and a successful path grants an aspect and
 });
 
 test('critical injuries give three turns and a dressing can stabilize', () => {
-  const w = startWorld('nightmare', 0, character());
+  const w = legacyWorld('nightmare', 0, character());
   w.scene = 1; w.character.health = 1;
   choose(w, 0, constant(0));
   assert.equal(w.phase, 'critical');
@@ -40,7 +45,7 @@ test('critical injuries give three turns and a dressing can stabilize', () => {
 });
 
 test('combat requires a reaction after an attack', () => {
-  const w = startWorld('sleeper', 1, character());
+  const w = legacyWorld('sleeper', 1, character());
   w.scene = 3;
   choose(w, 0);
   attack(w, 'body', constant(0));
@@ -51,7 +56,7 @@ test('combat requires a reaction after an attack', () => {
 });
 
 test('stabilizing in combat does not remove the enemy', () => {
-  const w = startWorld('nightmare', 0, character());
+  const w = legacyWorld('nightmare', 0, character());
   w.scene = 3;
   choose(w, 0);
   w.flags.bandage = true;
@@ -65,7 +70,7 @@ test('stabilizing in combat does not remove the enemy', () => {
 });
 
 test('failed finale is fatal, not an automatic retry', () => {
-  const w = startWorld('nightmare', 0, character());
+  const w = legacyWorld('nightmare', 0, character());
   w.scene = 4;
   choose(w, 0, constant(0));
   assert.equal(w.phase, 'dead');
@@ -73,7 +78,7 @@ test('failed finale is fatal, not an automatic retry', () => {
 });
 
 test('selected trial rank changes check difficulty', () => {
-  const w = startWorld('sleeper', 1, character(), 'Fallen');
+  const w = legacyWorld('sleeper', 1, character(), 'Fallen');
   choose(w, 0, constant(.4));
   assert.match(w.log[1], /difficulty 13/);
 });

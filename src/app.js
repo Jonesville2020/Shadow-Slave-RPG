@@ -1,4 +1,5 @@
-import { stats, scenes, createRandomCharacter, sceneDescription, movePoint, startWorld, choose, attack, defend, retreat, criticalAction } from './engine.js';
+import { stats, scenes, createRandomCharacter, sceneDescription, movePoint, startWorld, choose, chooseFortress, toggleFavorite, attack, defend, retreat, criticalAction } from './engine.js';
+import { fortress, availableChoices, endings } from './fortress.js';
 import { interpretAction, localEndpoint, onlineEndpoint } from './ai.js';
 
 const app = document.querySelector('#app');
@@ -15,6 +16,8 @@ let proposal = null;
 let aiBusy = false;
 let actionDraft = '';
 let browserAiAccepted = false;
+let choicePage = 0;
+let favoritesOnly = false;
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const button = (text, action, extra = '') => `<button data-action="${action}" ${extra}>${esc(text)}</button>`;
 
@@ -47,7 +50,7 @@ function menu() {
     { id: 2, name: 'Sleeper II', description: 'One manual save; choose trial difficulty.' }
   ];
   app.innerHTML = `<section class="panel"><h2>Choose a world</h2><p>Survive a First Nightmare in a fortress under siege. Your choices, resources, and luck determine what happens.</p>
-    <p class="muted">Prototype: one trial and three possible Aspects. Optional AI can interpret typed actions as existing choices. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
+    <p class="muted">Fortress playtest: explore branching routes and endings. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
     ${slots.map(slot => {
       let existing;
       try { existing = read(slot.id); } catch (error) { existing = { invalid: error.message }; }
@@ -74,7 +77,25 @@ function draftScreen() {
 function game() {
   const c = world.character;
   let content = '';
-  if (world.phase === 'scene') {
+  if (world.phase === 'scene' && world.storyScene) {
+    const scene = fortress[world.storyScene];
+    if (!scene) throw new Error('This saved story location is unavailable.');
+    const favorites = world.favorites?.[world.storyScene] || [];
+    const choices = availableChoices(world);
+    const shown = favoritesOnly ? choices.filter(option => favorites.includes(option.id)) : choices;
+    const pages = Math.max(1, Math.ceil(shown.length / 5));
+    choicePage = Math.min(choicePage, pages - 1);
+    const visible = shown.slice(choicePage * 5, choicePage * 5 + 5);
+    content = `<h2>${esc(scene.title)}</h2><p>${esc(sceneDescription(world))}</p>
+      <p class="muted">Choose carefully: actions take time and may have lasting consequences. Some dangerous actions can be fatal.</p>
+      <div class="row">${button(favoritesOnly ? 'Show all choices' : `Favorites (${favorites.length})`, 'favorites-view')}
+      <span class="muted">Page ${choicePage + 1} of ${pages} · ${shown.length} ${favoritesOnly ? 'favorites' : 'available choices'}</span></div>
+      <div class="choices">${visible.length ? visible.map(option => `<div class="choice-row">
+        ${button(`${option.label}${option.lethal ? ' — potentially fatal' : ''}`, 'story-choice', `data-id="${esc(option.id)}"`)}
+        ${button(favorites.includes(option.id) ? '★' : '☆', 'favorite', `data-id="${esc(option.id)}" aria-label="${favorites.includes(option.id) ? 'Remove favorite' : 'Add favorite'}: ${esc(option.label)}"`)}
+      </div>`).join('') : '<p class="muted">No favorites for this scene yet. Show all choices to add some.</p>'}</div>
+      <div class="row pagination">${button('Previous', 'page-prev', choicePage === 0 ? 'disabled' : '')}${button('Next', 'page-next', choicePage >= pages - 1 ? 'disabled' : '')}</div>`;
+  } else if (world.phase === 'scene') {
     const scene = scenes[world.scene];
     const settings = aiSettings();
     content = `<h2>${esc(scene.title)}</h2><p>${esc(sceneDescription(world))}</p><div class="choices">${scene.options.map((o, i) => button(o.label, 'choice', `data-index="${i}"`)).join('')}</div>
@@ -95,7 +116,7 @@ function game() {
   } else if (world.phase === 'dead') {
     content = `<h2 class="danger">Your story ends</h2><p>${esc(c.name)} has died. In Nightmare mode the death is saved automatically; Sleeper mode can reload its last manual save.</p>${button('Create another character in this world', 'successor')}`;
   } else {
-    content = `<h2 class="good">The Spell’s appraisal</h2><p>You survived the fall. ${world.flags.rescued || world.flags.helped ? 'The Spell remembers those you helped. ' : ''}${world.flags.creatureDefeated ? 'It remembers the creature you defeated. ' : ''}${world.flags.clue ? 'It remembers what you discovered. ' : ''}Your choices have shaped your story.</p>
+    content = `<h2 class="good">The Spell’s appraisal</h2>${world.ending && endings[world.ending] ? `<p>${esc(endings[world.ending])}</p>` : ''}<p>You survived the fall. ${world.flags.rescued || world.flags.helped ? 'The Spell remembers those you helped. ' : ''}${world.flags.creatureDefeated ? 'It remembers the creature you defeated. ' : ''}${world.flags.clue ? 'It remembers what you discovered. ' : ''}Your choices have shaped your story.</p>
       <p>You are now a <strong>Sleeper</strong>. Your Aspect is <strong>${esc(c.aspect.name)}</strong>: ${esc(c.aspect.detail)}</p><p><strong>Flaw:</strong> ${esc(c.flaw)}</p>
       <p class="muted">The prototype ends here. The Dream Realm, later advancement, and ongoing world are planned but not yet implemented.</p>`;
   }
@@ -167,15 +188,24 @@ app.addEventListener('click', event => {
   run(() => {
     const action = el.dataset.action;
     if (action !== 'ai-confirm') { proposal = null; actionDraft = ''; }
-    if (action === 'menu') {
+    if (action === 'page-next') choicePage++;
+    else if (action === 'page-prev') choicePage = Math.max(0, choicePage - 1);
+    else if (action === 'favorites-view') { favoritesOnly = !favoritesOnly; choicePage = 0; }
+    else if (action === 'favorite') {
+      if (!toggleFavorite(world, el.dataset.id)) throw new Error('That choice is no longer available.');
+      changed();
+    } else if (action === 'story-choice') {
+      if (!chooseFortress(world, el.dataset.id)) throw new Error('That choice is no longer available.');
+      choicePage = 0; favoritesOnly = false; changed();
+    } else if (action === 'menu') {
       if (world?.mode === 'sleeper' && screen === 'game' && !confirm('Unsaved progress will be lost. Return to the menu?')) return;
-      world = null; screen = 'menu'; message = '';
+      world = null; screen = 'menu'; message = ''; choicePage = 0; favoritesOnly = false;
     } else if (action === 'new') {
       const slot = Number(el.dataset.slot);
       if (localStorage.getItem(key(slot)) && !confirm('This will replace the existing world in this slot. Continue?')) return;
       selectedSlot = slot; replacing = true; world = null; screen = 'questionnaire'; message = '';
     } else if (action === 'load') {
-      world = read(Number(el.dataset.slot)); screen = 'game'; message = '';
+      world = read(Number(el.dataset.slot)); screen = 'game'; message = ''; choicePage = 0; favoritesOnly = false;
     } else if (action === 'move') {
       message = movePoint(draft, document.querySelector('#from').value, document.querySelector('#to').value) ? '' : 'Choose different attributes, with a point available and moves remaining.';
     } else if (action === 'begin') {
@@ -196,7 +226,7 @@ app.addEventListener('click', event => {
       if (!confirm('Discard unsaved progress and reload the last manual save?')) return;
       const saved = read(world.slot);
       if (!saved) throw new Error('There is no manual save yet.');
-      world = saved; message = 'Last manual save restored.';
+      world = saved; message = 'Last manual save restored.'; choicePage = 0; favoritesOnly = false;
     } else {
       message = '';
       if (action === 'choice') choose(world, Number(el.dataset.index));

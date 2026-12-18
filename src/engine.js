@@ -1,3 +1,5 @@
+import { fortress, availableChoices, fortressDescription, endings } from './fortress.js';
+
 export const stats = ['Strength', 'Agility', 'Endurance', 'Perception', 'Intellect', 'Will', 'Social', 'Looks'];
 const backgrounds = {
   Guard: ['Strength', 'Endurance'],
@@ -100,6 +102,7 @@ export function createRandomCharacter(random = Math.random) {
   return createCharacter(pick(names, random), pick(backgroundsList, random), pick(personalities, random), random);
 }
 export function sceneDescription(world) {
+  if (world.storyScene) return fortressDescription(world);
   const scene = scenes[world.scene];
   if (!scene) return '';
   let text = scene.text;
@@ -130,7 +133,8 @@ export function startWorld(mode, slot, character, difficulty = 'Dormant', random
   const trialRank = mode === 'nightmare' ? (assigned < .9 ? 'Dormant' : assigned < .99 ? 'Awakened' : 'Fallen') : difficulty;
   return { version: 1, mode, slot, character, trialRank,
     phase: 'scene', scene: 0, flags: {}, history: [], log: ['The First Nightmare begins.'],
-    minutes: 0, deaths: 0, critical: 0, enemy: null, pendingAttack: null };
+    minutes: 0, deaths: 0, critical: 0, enemy: null, pendingAttack: null,
+    storyScene: 'awakening', favorites: {} };
 }
 function rollCheck(world, stat, target, random, concealed = false) {
   const die = int(1, 20, random);
@@ -155,11 +159,55 @@ function complete(world, ending, random) {
     { name: 'Keeper’s Resolve', detail: 'You can steady your focus when protecting another.' },
     { name: 'Quiet Ember', detail: 'You can produce a faint, brief glow in your palm.' }
   ];
-  const weighted = [...aspects, ...(ending === 'rescue' || ending === 'sacrifice' || world.flags.rescued ? [aspects[1], aspects[1]] : [aspects[0]])];
+  const weighted = [...aspects, ...(['rescue', 'lastOut', 'group'].includes(ending) || world.flags.rescued ? [aspects[1], aspects[1]] : [aspects[0]])];
   c.aspect = pick(weighted, random);
   c.flaw = pick(['You cannot knowingly break a promise.', 'You cannot ignore a direct plea for aid without pain.', 'You cannot speak above a whisper in darkness.'], random);
   c.rank = 'Dormant'; world.phase = 'won';
+  world.ending = ending;
   world.log.unshift(`You survived through ${ending}. The Spell appraises your actions and grants you the Aspect ${c.aspect.name}.`);
+}
+export function chooseFortress(world, id, random = Math.random) {
+  if (world.phase !== 'scene' || !world.storyScene) return false;
+  const option = availableChoices(world).find(item => item.id === id);
+  if (!option) return false;
+  const previous = world.storyScene;
+  world.minutes += 10;
+  world.history.push(option.label);
+  if (option.combat) {
+    world.phase = 'combat';
+    world.enemy = { health: 9, legWounded: false };
+    world.pendingAttack = null;
+    world.combatNext = option.next;
+    world.log.unshift('You confront the creature as the courtyard empties.');
+    return true;
+  }
+  const success = rollCheck(world, option.stat, option.target, random);
+  world.log.unshift(success ? option.success : option.failure);
+  if (success && option.flag) world.flags[option.flag] = true;
+  if (!success && option.lethal) {
+    die(world, 'The fortress falls. Your character has died.');
+    return true;
+  }
+  if (success && option.ending) {
+    world.log.unshift(endings[option.ending]);
+    complete(world, option.ending, random);
+    return true;
+  }
+  const next = success ? option.next : (option.failNext || option.next);
+  if (!next || !fortress[next]) throw new Error(`Missing destination for ${previous}/${id}.`);
+  world.storyScene = next;
+  if (!success && option.damage) injury(world, option.damage);
+  return true;
+}
+
+export function toggleFavorite(world, id) {
+  if (world.phase !== 'scene' || !world.storyScene || !availableChoices(world).some(option => option.id === id)) return false;
+  world.favorites ||= {};
+  const favorites = world.favorites[world.storyScene] ||= [];
+  const index = favorites.indexOf(id);
+  if (index >= 0) favorites.splice(index, 1);
+  else favorites.push(id);
+  return true;
 }
 export function choose(world, index, random = Math.random) {
   if (world.phase !== 'scene') return;
@@ -198,7 +246,10 @@ export function attack(world, target, random = Math.random) {
     world.flags.creatureDefeated = true;
     if (random() < .15) { world.flags.reward = true; world.log.unshift('The creature leaves behind a Memory: a small charm that glows faintly.'); }
     world.log.unshift('The creature falls. You move toward the outer wall.');
-    world.phase = 'scene'; world.scene++; return;
+    world.phase = 'scene';
+    if (world.storyScene) world.storyScene = world.combatNext;
+    else world.scene++;
+    return;
   }
   world.pendingAttack = true;
 }
@@ -219,7 +270,10 @@ export function retreat(world, random = Math.random) {
   world.minutes += .1;
   if (rollCheck(world, 'Agility', world.enemy.legWounded ? 9 : 12, random)) {
     world.flags.courtyardOutcome = 'retreated';
-    world.log.unshift('You escape the creature and reach the outer wall.'); world.scene++; world.phase = 'scene';
+    world.log.unshift('You escape the creature and reach the outer wall.');
+    if (world.storyScene) world.storyScene = world.combatNext;
+    else world.scene++;
+    world.phase = 'scene';
   } else {
     world.log.unshift('The creature cuts off your retreat.'); world.pendingAttack = true;
   }
@@ -228,13 +282,13 @@ export function criticalAction(world, action, random = Math.random) {
   if (world.phase !== 'critical') return;
   if (action === 'bandage' && world.flags.bandage) {
     delete world.flags.bandage; world.character.health = 3; world.critical = 0;
-    world.phase = world.enemy && world.scene === 3 ? 'combat' : 'scene'; world.scene = Math.min(world.scene, 4);
+    world.phase = world.enemy && (world.storyScene === 'courtyard' || !world.storyScene && world.scene === 3) ? 'combat' : 'scene'; world.scene = Math.min(world.scene, 4);
     world.log.unshift('You use the dressing and stabilize, but the danger is not over.'); return;
   }
   if (action !== 'endure') return;
   world.critical--;
   if (rollCheck(world, 'Will', 16, random)) {
-    world.character.health = 1; world.critical = 0; world.phase = world.enemy && world.scene === 3 ? 'combat' : 'scene'; world.scene = Math.min(world.scene, 4);
+    world.character.health = 1; world.critical = 0; world.phase = world.enemy && (world.storyScene === 'courtyard' || !world.storyScene && world.scene === 3) ? 'combat' : 'scene'; world.scene = Math.min(world.scene, 4);
     world.log.unshift('You find the strength to stabilize.');
   } else if (world.critical <= 0) die(world, 'Your wounds overwhelm you. Your character has died.');
   else world.log.unshift(`Your condition worsens. ${world.critical} turns remain.`);
