@@ -1,4 +1,5 @@
 import { fortress, availableChoices, fortressDescription, endings } from './fortress.js';
+import { randomTraits } from './progression.js';
 
 export const stats = ['Strength', 'Agility', 'Endurance', 'Perception', 'Intellect', 'Will', 'Social', 'Looks'];
 const backgrounds = {
@@ -24,15 +25,6 @@ const personalities = [
   'impatient and passionate', 'careful and ambitious', 'friendly but guarded', 'imaginative and persistent',
   'daring and compassionate', 'analytical and patient', 'sarcastic but dependable', 'humble and determined',
   'cheerful and protective', 'skeptical and kind', 'calculating and self-reliant', 'impulsive but honest'
-];
-const traits = [
-  { name: 'Night Sight', detail: 'You see more clearly in darkness.' },
-  { name: 'Steady Nerves', detail: 'You remain composed under pressure.' },
-  { name: 'Quick Healer', detail: 'Your body recovers a little faster with rest.' },
-  { name: 'Sharp Hearing', detail: 'You notice faint sounds more readily.' },
-  { name: 'Light Step', detail: 'You move more quietly than most.' },
-  { name: 'Stubborn Heart', detail: 'Your determination can carry you through hardship.' },
-  { name: 'Old Soul', detail: 'Unfamiliar places sometimes feel strangely familiar.' }
 ];
 const scenes = [
   {
@@ -98,9 +90,7 @@ export function createCharacter(name, background, personality, random = Math.ran
   for (let i = 0; i < points; i++) attributes[pick(weighted, random)]++;
   const roll = random();
   const traitCount = roll < .65 ? int(1, 2, random) : roll < .93 ? int(3, 4, random) : int(5, 7, random);
-  const remaining = [...traits];
-  const spellTraits = [];
-  for (let i = 0; i < traitCount; i++) spellTraits.push(remaining.splice(int(0, remaining.length - 1, random), 1)[0]);
+  const spellTraits = randomTraits(traitCount, random);
   const legacy = random() < .15;
   const hasMemory = random() < (legacy ? .7 : .03);
   return {

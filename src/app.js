@@ -1,6 +1,8 @@
 import { stats, scenes, createRandomCharacter, sceneDescription, movePoint, startWorld, choose, chooseFortress, toggleFavorite, attack, defend, retreat, criticalAction } from './engine.js';
 import { fortress, availableChoices, endings } from './fortress.js';
 import { interpretAction, localEndpoint, onlineEndpoint } from './ai.js';
+import { beginCampaign, campaignAct, campaignChoices } from './campaign.js';
+import { campaignView, campaignKey } from './campaign-view.js';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
@@ -49,8 +51,8 @@ function menu() {
     { id: 1, name: 'Sleeper I', description: 'One manual save; choose trial difficulty.' },
     { id: 2, name: 'Sleeper II', description: 'One manual save; choose trial difficulty.' }
   ];
-  app.innerHTML = `<section class="panel"><h2>Choose a world</h2><p>Survive a First Nightmare in a fortress under siege. Your choices, resources, and luck determine what happens.</p>
-    <p class="muted">Fortress playtest: explore branching routes and endings. Multiple characters and the wider world are not available yet. Saves are stored only in this browser.</p></section>
+  app.innerHTML = `<section class="panel"><h2>Choose a world</h2><p>Survive an assigned First Nightmare, then build your own story across the waking world and Dream Realm. Your choices, resources, and luck determine what happens.</p>
+    <p class="muted">World playtest: 12 assigned First Nightmares, 12 endings each, 100 Aspects, 200 Spell Attributes, and six Dream Realm starts. Survive, prepare in Haven, and face the winter solstice. Older saves keep their original fortress story. Saves are stored only in this browser.</p></section>
     ${slots.map(slot => {
       let existing;
       try { existing = read(slot.id); } catch (error) { existing = { invalid: error.message }; }
@@ -76,6 +78,12 @@ function draftScreen() {
     <div class="row">${button('Enter the First Nightmare', 'begin', 'class="primary"')} ${button('Back', 'menu')}</div></section>`;
 }
 function game() {
+  if (world.campaign) {
+    const view = campaignView(world, choicePage, favoritesOnly);
+    choicePage = view.page;
+    app.innerHTML = view.html;
+    return;
+  }
   const c = world.character;
   let content = '';
   if (world.phase === 'scene' && world.storyScene) {
@@ -189,7 +197,20 @@ app.addEventListener('click', event => {
   run(() => {
     const action = el.dataset.action;
     if (action !== 'ai-confirm') { proposal = null; actionDraft = ''; }
-    if (action === 'page-next') choicePage++;
+    if (action === 'campaign-choice') {
+      message = '';
+      campaignAct(world, el.dataset.id);
+      choicePage = 0; favoritesOnly = false; changed();
+    } else if (action === 'campaign-favorite') {
+      const id = el.dataset.id;
+      if (!campaignChoices(world).some(option => option.id === id)) throw new Error('That choice is not available.');
+      const key = campaignKey(world);
+      const favorites = (world.favorites ||= {})[key] ||= [];
+      const index = favorites.indexOf(id);
+      if (index >= 0) favorites.splice(index, 1);
+      else favorites.push(id);
+      changed();
+    } else if (action === 'page-next') choicePage++;
     else if (action === 'page-prev') choicePage = Math.max(0, choicePage - 1);
     else if (action === 'favorites-view') { favoritesOnly = !favoritesOnly; choicePage = 0; }
     else if (action === 'favorite') {
@@ -212,7 +233,11 @@ app.addEventListener('click', event => {
     } else if (action === 'begin') {
       const old = world;
       world = startWorld(selectedSlot === 0 ? 'nightmare' : 'sleeper', selectedSlot, draft, draft.difficulty);
-      if (old) { world.minutes = old.minutes; world.deaths = old.deaths; }
+      if (old) {
+        world.minutes = old.minutes; world.deaths = old.deaths;
+        world.legacyMilestones = [...(old.legacyMilestones || []), ...(old.campaign?.milestones || []), `${old.character.name} died at ${old.minutes.toFixed(1)} world minutes.`];
+      }
+      beginCampaign(world);
       if (replacing) { localStorage.removeItem(key(selectedSlot)); replacing = false; }
       screen = 'game'; message = world.mode === 'sleeper' ? 'Save manually to create a restore point.' : '';
       changed();

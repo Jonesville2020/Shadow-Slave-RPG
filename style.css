@@ -17,6 +17,9 @@ label { display: block; margin: .8rem 0 .3rem; } .row { display: flex; gap: .6re
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .45rem; } .stat { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
 .choice-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 .choice-row button:last-child { min-width: 44px; text-align: center; }
+.choice-detail { display: block; margin-top: .35rem; line-height: 1.4; }
+details { margin: .8rem 0; }
+summary { cursor: pointer; min-height: 32px; }
 .pagination { margin-top: 1rem; }
 .stat button { padding: .2rem .55rem; } ul { padding-left: 1.3rem; line-height: 1.6; } #notice:not(:empty) { padding: .7rem; margin-bottom: 1rem; background: #493c2e; }
 @media(max-width: 700px) {

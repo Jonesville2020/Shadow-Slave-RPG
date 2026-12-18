@@ -16,19 +16,30 @@ Nightmare mode saves after each action. Sleeper mode has two separate slots and 
 
 ## Play on a phone
 
-Once GitHub Pages is enabled for the repository, open its published URL in your phone's browser. The layout adapts to narrow screens and needs no app installation. Your browser's **Add to Home Screen** option can create a shortcut.
+Open https://jonesville2020.github.io/Shadow-Slave-RPG/ in your phone's browser. The layout adapts to narrow screens and needs no app installation. Your browser's **Add to Home Screen** option can create a shortcut.
 
 Phone saves stay in that phone's browser; they do not sync with a computer or another phone. Avoid private browsing if you want to keep saves, and be aware that clearing browser data can remove them.
 
 ## Prototype scope
 
-Choose male or female, then generate a random name, personality, background, and family; redistribute up to four points; explore branching fortress routes; and receive an Aspect and Flaw if successful. Choices appear five at a time; use the stars to save favorites for the current scene. Some choices require a role, Spell Attribute, equipment, or earlier discovery. There are ten authored survival endings; the time required to explore every route has not yet been measured.
+**Start a new world to play the expanded campaign.** Existing saves continue their original story; starting over replaces only the selected slot.
 
-The shared-world roster, assignments, persistent Dream Realm, detailed injury system, and evolving techniques are **not implemented**. Fate is generated and hidden but does not yet influence events. Starting Memories and most Spell Attributes are descriptive for now. Combat uses a provisional `floor(attribute / 2)` modifier to fit the 7–21 total starting stat pool; this replaces the earlier proposed 10-centered scale pending playtesting. Higher trial ranks raise check difficulties, but do not yet change the story or rewards.
+Choose male or female, then receive a random identity, personality, background, family, and starting Attributes. Eight numerical stats share 7–21 starting points, with at most four point transfers. Choices appear five at a time; stars save favorites separately for each scene.
+
+- **12 assigned First Nightmares**, each with three staged decisions and **12 distinct survival endings (144 total)**. Successful aid, investigation, force, and evasion unlock different ending attempts. Failed final attempts kill the character.
+- **100 assigned Aspects**, spanning melee, utility, healing, sabotage, ranged, elemental, and buff categories. Each has a distinct paired Flaw with an active stat-check penalty. Appraisal influences the assignment; Divine Aspects remain exceptionally rare.
+- **200 Spell Attributes**, drawn randomly at creation and earned without duplicates from matching quests or particular creature kills. Each adds a stated bonus to checks.
+- **An ongoing waking-world hub**, with work, credits, training, field dressings, and a calendar. The winter solstice forces Sleepers into one of **six Dream Realm starts**, each with its own shelter, quest, creature, and gateway.
+- **Turn-based Dream Realm combat**, reactions, retreats, critical injuries, deliberate core harvesting/absorption, rare charm Memory drops, region travel, and gateway escape. Returning through a gateway Awakens a Sleeper, unlocks essence, and permits later Dream Realm visits.
+- **A continuing world clock after death**: successors begin with a new identity and no inherited belongings, while completed milestones remain in the world journal.
+
+Aspect mechanics are deliberately compact: strikes deal damage in combat, healing restores health, and other abilities prepare a bonus to the next specified stat check. All cost two stamina; the initial Sleeper ability does not require essence. Flaws apply to every check using their named stat. Divine core progression is provisional.
+
+This is a playable content-and-progression foundation, not a finished adaptation. The simultaneous character roster, soldier assignments, detailed injuries, Echo companions, advanced Nightmare trials beyond Awakening, evolving techniques, and truly dynamic story generation are **not implemented**. Starting family charms are keepsakes without active effects. Fate is hidden but does not yet influence events. Numerical check modifiers are `floor(score / 2)` through 20, then increase by one per five points, before Attribute, Memory, and Flaw adjustments. Higher First Nightmare ranks change difficulty, not the authored plot or guaranteed rewards. Replay duration and balance have not been established.
 
 ## Legacy saves and AI choices
 
-New fortress runs use handcrafted choices rather than AI. Existing saves from the earlier five-scene prototype retain their original scenes and optional AI controls.
+New campaign runs use handcrafted choices rather than AI and require no model download or API setup. Existing fortress saves retain their routes; saves from the earlier five-scene prototype also retain optional AI controls.
 
 At a story decision, enter a free-text action and select **Ask AI**. The interpreter compares it with the four authored choices and suggests an equivalent if one exists. Review the suggestion before confirming; it uses the normal game rules and rolls. The AI cannot create new outcomes or shortcuts yet. If it finds no match, you can revise your idea or use an authored choice. It can misinterpret an action, so check the suggestion before confirming.
 
